@@ -4,8 +4,18 @@ use std::path::{Path, PathBuf};
 
 use docsearch_rs::{index, server};
 
-fn corpus() -> PathBuf {
-    let root = std::env::temp_dir().join(format!("docsearch-test-{}", std::process::id()));
+/// Each test gets its own directory: they run in parallel, and a shared one
+/// meant one test deleting the corpus another was still reading.
+fn scratch(label: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("docsearch-{}-{label}-{nanos}", std::process::id()))
+}
+
+fn corpus(label: &str) -> PathBuf {
+    let root = scratch(label);
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("guide")).unwrap();
     std::fs::write(
@@ -38,7 +48,7 @@ fn corpus() -> PathBuf {
 }
 
 fn built() -> (rusqlite::Connection, PathBuf) {
-    let root = corpus();
+    let root = corpus("corpus");
     let db = root.join("index.db");
     let mut conn = index::open(&db).unwrap();
     index::build(&mut conn, &root).unwrap();
@@ -153,7 +163,7 @@ fn the_served_page_escapes_the_query_and_links_the_hits() {
 
 #[test]
 fn an_empty_index_searches_without_panicking() {
-    let dir = std::env::temp_dir().join(format!("docsearch-empty-{}", std::process::id()));
+    let dir = scratch("empty");
     std::fs::create_dir_all(&dir).unwrap();
     let db = dir.join("empty.db");
     let mut conn = index::open(&db).unwrap();
