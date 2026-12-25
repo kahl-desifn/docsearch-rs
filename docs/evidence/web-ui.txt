@@ -1,0 +1,11 @@
+web UI check - 2026-12-25T08:45:54Z
+
+$ curl -s 'http://127.0.0.1:8791/?q=ratatui+backend' | head -c 700
+<!doctype html><meta charset="utf-8"><title>docsearch-rs</title><style/><h1>docsearch-rs</h1><form><input name="q" value="ratatui backend" placeholder="search the docs" autofocus></form><p class="s">4 result(s)</p><ol><li><a href="file:///home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ratatui-0.29.0/README.md">Ratatui</a> <span class="s">· /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ratatui-0.29.0/README.md</span><div class="s"> … https://<mark>ratatui</mark>.rs/tutorials/hello-world/
+<mark>Backends</mark>]: https://<mark>ratatui</mark>.rs/concepts/<mark>backends</mark>/
+Widgets]: https … </div></li><li><a href="file:///home/sandbox/.cargo/registry/s
+
+--- hit count in page: 4 result(s)
+--- unicode query, percent-encoded Arabic:
+0 result(s)
+--- escaping: 0 raw script tags in page (0 = escaped)

@@ -17,12 +17,13 @@ Every claim in the README comes from a command run in this environment. Raw outp
 | HTML extraction drops tags, scripts and entities | title `Config & flags`, no `<`, no `var x`, `procfs` kept | `tests/index.rs` |
 | The web page escapes the query and highlights hits | `/?q=<script>` is escaped, `/?q=procfs` contains `<mark>` | `tests/index.rs` |
 | An empty index does not panic | build over an empty directory, then search | `tests/index.rs` |
+| The served page answers a real HTTP request | `curl 'http://127.0.0.1:8791/?q=ratatui+backend'` returned 4 hits with `<mark>` around the matched words, and a `<script>` query was escaped | `docs/evidence/web-ui.txt` |
 | A closed pipe is not a crash | `search ... \| head -4` exits cleanly | run by hand while writing the README; the `out()` helper returns `Ok` on `BrokenPipe` |
 
 ## Not verified
 
-- **The web UI in a browser.** The page is rendered and asserted as text; nobody clicked a hit, and a
-  `file://` link may be blocked by the browser.
+- **The web UI in a browser.** The page is fetched over HTTP and asserted as text; nobody clicked a hit,
+  and a `file://` link may be blocked by the browser.
 - **`serve` under concurrent requests.** It handles one connection at a time by design; nothing tested
   two clients at once.
 - **Windows and macOS.** CI builds and tests on Linux only. The README's Windows line is about the
