@@ -1,0 +1,46 @@
+real-corpus run - 2026-12-25T08:44:10Z - 1 vCPU, 1.9 GiB, Linux 7.3.4
+corpus: /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f (629 Markdown files, 233M on disk)
+
+$ docsearch-rs index $CORPUS --db /tmp/real.db
+indexed 668 of 670 file(s), 2 skipped, 9.0 MiB of text -> /tmp/real.db
+wall 0.31 s, peak RSS 48 MiB
+
+$ docsearch-rs search 'serde derive' --limit 3
+1. Serde &emsp; Build Status]]actions] Latest Version]]crates.io] msrv]]Rust 1.71]
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.230/README.md
+    … An overview of «Serde»
+Data formats supported by «Serde»
+Setting up #«derive»(Serialize, Deserialize … 
+2. Serde &emsp; Build Status]]actions] Latest Version]]crates.io] msrv]]Rust 1.71]
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_derive-1.0.230/README.md
+    … An overview of «Serde»
+Data formats supported by «Serde»
+Setting up #«derive»(Serialize, Deserialize … 
+3. Serde path to error
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_path_to_error-0.1.20/README.md
+
+thread 'main' (5867) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+$ docsearch-rs search 'ratatui backend' --limit 3
+1. Ratatui
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ratatui-0.29.0/README.md
+    … https://«ratatui».rs/tutorials/hello-world/
+«Backends»]: https://«ratatui».rs/concepts/«backends»/
+Widgets]: https … 
+2. Breaking Changes
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ratatui-0.29.0/BREAKING-CHANGES.md
+    … https://github.com/«ratatui»/«ratatui»/pull/1254
+
+The «Backend»::size method returns a Size … 
+3. Changelog
+   /home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ratatui-0.29.0/CHANGELOG.md
+
+thread 'main' (5869) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+$ docsearch-rs search 'borrow checker' --limit 3
+no match for "borrow checker"
+
