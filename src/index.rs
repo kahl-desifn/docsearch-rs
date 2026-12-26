@@ -29,11 +29,13 @@ pub struct IndexStats {
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS docs(
-    id      INTEGER PRIMARY KEY,
-    path    TEXT NOT NULL UNIQUE,
-    title   TEXT NOT NULL,
-    body    TEXT NOT NULL,
-    bytes   INTEGER NOT NULL
+    id         INTEGER PRIMARY KEY,
+    path       TEXT NOT NULL UNIQUE,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    bytes      INTEGER NOT NULL,
+    norm_title TEXT NOT NULL DEFAULT '',
+    norm_body  TEXT NOT NULL DEFAULT ''
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
     path UNINDEXED, title, body, norm,
@@ -45,6 +47,15 @@ CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
 pub fn open(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path).with_context(|| format!("opening {}", path.display()))?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
+    let has_norm = conn
+        .prepare("PRAGMA table_info(docs)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(Result::ok)
+        .any(|name| name == "norm_body");
+    if !has_norm {
+        // The index is derived data: an older layout is dropped, not migrated.
+        conn.execute_batch("DROP TABLE IF EXISTS docs; DROP TABLE IF EXISTS docs_fts;")?;
+    }
     conn.execute_batch(SCHEMA)?;
     Ok(conn)
 }
@@ -64,8 +75,10 @@ pub fn build(conn: &mut Connection, root: &Path) -> Result<IndexStats> {
     tx.execute("DELETE FROM docs", [])?;
     tx.execute("DELETE FROM docs_fts", [])?;
     {
-        let mut insert_doc =
-            tx.prepare("INSERT INTO docs(path, title, body, bytes) VALUES (?1, ?2, ?3, ?4)")?;
+        let mut insert_doc = tx.prepare(
+            "INSERT INTO docs(path, title, body, bytes, norm_title, norm_body)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )?;
         let mut insert_fts =
             tx.prepare("INSERT INTO docs_fts(path, title, body, norm) VALUES (?1, ?2, ?3, ?4)")?;
         for (path, kind) in &files {
@@ -83,12 +96,16 @@ pub fn build(conn: &mut Connection, root: &Path) -> Result<IndexStats> {
                 continue;
             }
             let display = path.display().to_string();
-            let norm = normalize::fold(&format!("{} {}", extracted.title, extracted.body));
+            let norm_title = normalize::fold(&extracted.title);
+            let norm_body = normalize::fold(&extracted.body);
+            let norm = format!("{norm_title} {norm_body}");
             insert_doc.execute(params![
                 display,
                 extracted.title,
                 extracted.body,
-                raw.len() as i64
+                raw.len() as i64,
+                norm_title,
+                norm_body
             ])?;
             insert_fts.execute(params![display, extracted.title, extracted.body, norm])?;
             stats.files_indexed += 1;
@@ -161,49 +178,91 @@ pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Hit>> 
 
 /// Rank documents by how well their title matches the query as a subsequence,
 /// then by how many query terms appear in the body at all.
+///
+/// The folded text is stored at index time, so a query never re-folds the
+/// corpus, and the SQL prefilter keeps the scan to documents that mention a term.
 pub fn fuzzy(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Hit>> {
+    let terms = normalize::terms(query);
     let needle: String = normalize::fold(query)
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
-    if needle.is_empty() {
+    if needle.is_empty() || terms.is_empty() {
         return Ok(Vec::new());
     }
-    let terms = normalize::terms(query);
-    let mut stmt = conn.prepare("SELECT path, title, body FROM docs")?;
-    let rows = stmt.query_map([], |row| {
+
+    // Two cheap passes build the candidate set: titles are short, so every one
+    // is compared; bodies are only read for documents that mention a term, and
+    // for the few title candidates.
+    let mut candidates: std::collections::BTreeMap<String, (String, String, String, String)> =
+        std::collections::BTreeMap::new();
+    let mut stmt = conn.prepare("SELECT path, title, norm_title FROM docs")?;
+    let titles = stmt.query_map([], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
             row.get::<_, String>(2)?,
         ))
     })?;
-    let mut scored: Vec<(f64, Hit)> = Vec::new();
+    for row in titles {
+        let (path, title, norm_title) = row?;
+        if subsequence_score(&norm_title, &needle).unwrap_or(0.0) >= 0.5 {
+            candidates.insert(path, (title, norm_title, String::new(), String::new()));
+        }
+    }
+
+    let likes: Vec<String> = terms
+        .iter()
+        .map(|_| "norm_body LIKE ?".to_string())
+        .collect();
+    let sql = format!(
+        "SELECT path, title, norm_title, norm_body, body FROM docs WHERE {}",
+        likes.join(" OR ")
+    );
+    let patterns: Vec<String> = terms.iter().map(|term| format!("%{term}%")).collect();
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(patterns.iter()), |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+            row.get::<_, String>(4)?,
+        ))
+    })?;
     for row in rows {
-        let (path, title, body) = row?;
-        let folded_title = normalize::fold(&title);
-        let folded_body = normalize::fold(&body);
-        let title_match = subsequence_score(&folded_title, &needle).unwrap_or(0.0);
+        let (path, title, norm_title, norm_body, body) = row?;
+        candidates.insert(path, (title, norm_title, norm_body, body));
+    }
+
+    let mut scored: Vec<(f64, Hit)> = Vec::new();
+    for (path, (title, norm_title, norm_body, body)) in candidates {
+        let (norm_body, body) = if norm_body.is_empty() {
+            conn.query_row(
+                "SELECT norm_body, body FROM docs WHERE path = ?1",
+                params![path],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            )?
+        } else {
+            (norm_body, body)
+        };
+        let title_match = subsequence_score(&norm_title, &needle).unwrap_or(0.0);
         let covered = terms
             .iter()
-            .filter(|term| folded_body.contains(term.as_str()))
+            .filter(|term| norm_body.contains(term.as_str()))
             .count();
-        let all_terms = !terms.is_empty() && covered == terms.len();
+        let all_terms = covered == terms.len();
         // A loose subsequence of a long title is noise, so a hit has to earn its
         // place: a close title match, or every query term present in the body.
         if title_match < 0.5 && !all_terms {
             continue;
         }
-        let score = title_match * 3.0
-            + covered as f64
-            + if folded_title.contains(&needle) {
-                5.0
-            } else {
-                0.0
-            };
-        if score <= 0.0 {
-            continue;
-        }
+        let exact = if norm_title.contains(&needle) {
+            5.0
+        } else {
+            0.0
+        };
+        let score = title_match * 3.0 + covered as f64 + exact;
         let snippet = first_matching_window(&body, &terms, 160);
         scored.push((
             score,

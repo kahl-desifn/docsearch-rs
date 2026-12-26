@@ -1,0 +1,23 @@
+ok  1  index builds
+ok  2  index reports 6 files seen
+ok  3  the binary file is skipped
+ok  4  stats counts 5 documents
+ok  5  rebuilding does not duplicate
+ok  6  a body term finds both documents
+ok  7  the title match comes first
+ok  8  a typo still finds the page
+ok  9  noise returns nothing
+ok 10  arabic without diacritics works
+ok 11  an alef variant still matches
+ok 12  html loses its script
+ok 13  html keeps its text
+ok 14  a path with spaces indexes
+ok 15  CRLF text is searchable
+ok 16  an empty query returns nothing
+ok 17  limit is respected
+ok 18  a new index path starts empty
+ok 19  the page answers over http
+ok 20  the page escapes a script query
+ok 21  the page shows a hit count
+
+e2e: 21 checks, 0 failures

@@ -80,18 +80,26 @@ flowchart LR
 
 ## Benchmarks
 
-Measured on 1 vCPU / 1.9 GiB / Linux 7.3.4, indexing the 670 Markdown files (9.0 MiB of text) of a local
-Cargo registry checkout. Raw output: `docs/evidence/real-corpus.txt`.
+Measured on 1 vCPU / 1.9 GiB / Linux 7.3.4, indexing the Markdown files of a local Cargo registry
+checkout (670 files, 9.0 MiB of extracted text). Wall clock around the whole process, spawn included;
+searches are 20 runs with the median reported. Raw output: `docs/bench.txt`.
 
 | Step | Result |
 | --- | --- |
-| `index` (668 files, 9.0 MiB) | 0.47 s wall, 48 MiB peak RSS |
-| `search` on the 668-document index | 5-15 ms wall, spawn included |
-| Index size | about 21 MiB for 9.0 MiB of text (FTS5 stores the folded copy too) |
+| `index` (668 files, 9.0 MiB) | 359 ms wall, 53 MiB peak RSS |
+| `search "serde derive"` (FTS5 path) | 3.1 ms |
+| `search "ratatui backend"` (FTS5 path) | 4.2 ms |
+| `search "borrow checker"` (fuzzy path, no FTS hits) | 12.4 ms |
+| `search "مستشفى"` (fuzzy path) | 9.6 ms |
+| Index file | 41 MiB, about 4.6x the text, because the folded copy is stored too |
 
-The indexer is single-threaded on purpose: one pass, one transaction, and the whole thing is under a
-second for a corpus this size. It reads files with `read_to_string`, so a binary file with a `.md`
-extension is counted as skipped rather than indexed.
+The fuzzy path was 56.7 ms before hardening and 12.4 ms after (58.3 to 9.6 ms for the Arabic query):
+the folded text is now written at index time instead of being recomputed for every document on every
+query, and a query only reads the bodies of documents that mention one of its terms. The index is
+bigger for it, which is the trade recorded above.
+
+The indexer is single-threaded on purpose: one pass, one transaction. It reads files with
+`read_to_string`, so a binary file with a `.md` extension is counted as skipped rather than indexed.
 
 ## Accuracy
 
@@ -114,6 +122,8 @@ extension is counted as skipped rather than indexed.
 - **Hits link to `file://` paths.** A browser may refuse to open them; the path is printed either way.
 - **Binary and non-UTF-8 files are skipped**, and counted as skipped.
 - **`--limit` is the only ranking control.** No field weights, no date filter.
+- **The index is roughly 4.6x the text it holds**, because the folded copy is stored next to the
+  original. That is the price of the 12 ms fuzzy path.
 - **UNVERIFIED:** the Windows build compiles in CI and has never been run on Windows by this project.
 
 ## Roadmap
@@ -128,6 +138,11 @@ extension is counted as skipped rather than indexed.
 ```
 cargo test --all
 cargo clippy --all-targets --all-features -- -D warnings
+./scripts/e2e.sh
 ```
+
+`scripts/e2e.sh` builds a small docs tree in a temp directory (Markdown, HTML with a script tag, an
+Arabic document, a path with spaces, a CRLF file, a non-UTF8 file), indexes it, and runs 21 checks
+against the binary, including the HTTP page with `curl`.
 
 `docs/VERIFICATION.md` records what was run and what was not. MIT licensed.

@@ -1,0 +1,17 @@
+docsearch-rs bench - 2026-12-26T09:45:06Z
+machine: 1 vCPU, 1.9 GiB RAM, 7.3.4
+corpus: 629 Markdown files, 3.8 MiB of file text (/home/sandbox/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f)
+method: wall clock around the whole process (spawn + exit); searches are 20 runs, median reported
+
+== index (cold, empty database)
+indexed 668 of 670 file(s), 2 skipped, 9.0 MiB of text -> /tmp/bench.db
+wall 359 ms, peak RSS 53 MiB, index file 41.4 MiB
+
+== search 'ratatui backend'  (668 documents)
+min 4.1 ms  median 4.2 ms  max 4.7 ms
+== search 'serde derive'  (668 documents)
+min 3.0 ms  median 3.1 ms  max 3.3 ms
+== search 'borrow checker'  (668 documents)
+min 11.6 ms  median 12.4 ms  max 13.0 ms
+== search 'مستشفى'  (668 documents)
+min 9.2 ms  median 9.6 ms  max 10.0 ms

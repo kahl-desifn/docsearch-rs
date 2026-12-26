@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            archive: tar.gz
+          # macOS targets are disabled: this repository's macOS jobs are cancelled
+          # after ~15 minutes in the queue (observed on 2026-12-10 for macos-latest
+          # and macos-15-intel), so the release could never publish. Re-enable once
+          # macOS runners actually get picked up.
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install musl and a C compiler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools build-essential
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Smoke test the binary (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./target/${{ matrix.target }}/release/docsearch-rs --version
+          mkdir -p /tmp/smoke && printf '# smoke\n\nborrow checker text\n' > /tmp/smoke/a.md
+          ./target/${{ matrix.target }}/release/docsearch-rs index /tmp/smoke --db /tmp/smoke.db
+          ./target/${{ matrix.target }}/release/docsearch-rs search borrow --db /tmp/smoke.db
+      - name: Package (unix)
+        if: runner.os != 'Windows'
+        run: |
+          cd target/${{ matrix.target }}/release
+          tar czf docsearch-rs-${{ matrix.target }}.tar.gz docsearch-rs
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        run: |
+          cd target/${{ matrix.target }}/release
+          7z a docsearch-rs-${{ matrix.target }}.zip docsearch-rs.exe
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docsearch-rs-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/docsearch-rs-*.tar.gz
+            target/${{ matrix.target }}/release/docsearch-rs-*.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

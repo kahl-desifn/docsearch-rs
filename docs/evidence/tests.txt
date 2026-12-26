@@ -1,0 +1,12 @@
+# cargo test --all - 2026-12-26T09:45:31Z - Linux 7.3.4
+     Running unittests src/lib.rs (target/debug/build/docsearch-rs/db476a1019221f9b/out/docsearch_rs-db476a1019221f9b)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs (target/debug/build/docsearch-rs/3ff6753c1421ffcd/out/docsearch_rs-3ff6753c1421ffcd)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/index.rs (target/debug/build/docsearch-rs/d3520a99f8d40811/out/index-d3520a99f8d40811)
+running 15 tests
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

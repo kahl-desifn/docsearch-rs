@@ -172,3 +172,70 @@ fn an_empty_index_searches_without_panicking() {
     assert!(index::search(&conn, "anything", 5).unwrap().is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn rebuilding_keeps_one_row_per_document() {
+    let root = corpus("rebuild");
+    let db = root.join("index.db");
+    let mut conn = index::open(&db).unwrap();
+    index::build(&mut conn, &root).unwrap();
+    index::build(&mut conn, &root).unwrap();
+    assert_eq!(index::count(&conn).unwrap(), 5);
+    let hits = index::search(&conn, "borrow", 10).unwrap();
+    assert_eq!(hits.len(), 2, "a second build duplicated rows: {hits:?}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_file_that_is_not_utf8_is_skipped_not_fatal() {
+    let root = corpus("binary");
+    std::fs::write(root.join("blob.md"), b"binary\xff\xfe\x00not utf8").unwrap();
+    let db = root.join("index.db");
+    let mut conn = index::open(&db).unwrap();
+    let stats = index::build(&mut conn, &root).unwrap();
+    assert_eq!(stats.files_seen, 6);
+    assert_eq!(stats.files_indexed, 5);
+    assert_eq!(stats.skipped, 1);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_path_with_spaces_and_crlf_text_is_searchable() {
+    let root = corpus("spaces");
+    let dir = root.join("a directory with spaces");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("windows notes.md"),
+        "# Windows\r\n\r\nThe portwarden tool reads procfs.\r\n",
+    )
+    .unwrap();
+    let db = root.join("index.db");
+    let mut conn = index::open(&db).unwrap();
+    index::build(&mut conn, &root).unwrap();
+    // page.html in the shared fixture also mentions procfs, so expect both.
+    let hits = index::search(&conn, "procfs", 10).unwrap();
+    assert_eq!(hits.len(), 2, "hits: {hits:?}");
+    assert!(
+        hits.iter()
+            .any(|hit| hit.path.contains("a directory with spaces")),
+        "the spaced path is missing: {hits:?}"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_empty_query_returns_nothing() {
+    let (conn, root) = built();
+    assert!(index::search(&conn, "", 10).unwrap().is_empty());
+    assert!(index::search(&conn, "   ", 10).unwrap().is_empty());
+    assert!(index::search(&conn, "!!!", 10).unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_limit_is_respected() {
+    let (conn, root) = built();
+    let hits = index::search(&conn, "borrow", 1).unwrap();
+    assert_eq!(hits.len(), 1);
+    let _ = std::fs::remove_dir_all(root);
+}
