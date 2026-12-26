@@ -1,0 +1,36 @@
+release artifact check - 2026-12-26T09:51:09Z - Linux 7.3.4
+$ docsearch-rs --version
+docsearch-rs 0.1.0
+
+$ docsearch-rs index corpus --db rel.db
+indexed 3 of 3 file(s), 0 skipped, 0.0 MiB of text -> rel.db
+
+$ docsearch-rs search borrow --db rel.db
+1. Borrowing rules
+   corpus/borrowing.md
+   «Borrowing» rules
+
+The «borrow» checker rejects two mutable references.
+
+$ docsearch-rs search 'مستشفي' --db rel.db   (no diacritics, yeh form)
+1. دليل البحث
+   corpus/arabic.md
+   دليل البحث
+
+هذا مُسْتَشْفَى كبير.
+
+$ docsearch-rs search 'leak' --db rel.db   (the HTML script must not be indexed)
+no match for "leak"
+
+$ docsearch-rs search 'borow' --db rel.db   (typo)
+1. Borrowing rules  [fuzzy]
+   corpus/borrowing.md
+   Borrowing rules The borrow checker rejects two mutable references.
+
+$ docsearch-rs stats --db rel.db --json
+{"documents":3}
+
+$ docsearch-rs serve --db rel.db --port 8899 &  curl /?q=procfs
+1 result(s)
+file://corpus/page.html
+<mark>procfs</mark>

@@ -19,6 +19,7 @@ Every claim in the README comes from a command run in this environment. Raw outp
 | An empty index does not panic | build over an empty directory, then search | `tests/index.rs` |
 | The served page answers a real HTTP request | `curl 'http://127.0.0.1:8791/?q=ratatui+backend'` returned 4 hits with `<mark>` around the matched words, and a `<script>` query was escaped | `docs/evidence/web-ui.txt` |
 | The whole pipeline works end to end from one script | `scripts/e2e.sh`: 21 checks over a temp docs tree, including a script tag in HTML, a path with spaces, a CRLF file, a non-UTF8 file and the HTTP page | `docs/evidence/e2e.txt` |
+| The published Linux binary runs | downloaded `docsearch-rs-x86_64-unknown-linux-musl.tar.gz` from the v0.1.0 release and ran `--version`, `index`, `search` (Latin, Arabic, typo), `stats` and `serve` + `curl` on it; `file` says `static-pie linked` | `docs/evidence/release.txt` |
 | The fuzzy path is fast enough to feel instant | 56.7 ms before hardening, 12.4 ms after, on 668 documents | `docs/bench.txt` |
 | A closed pipe is not a crash | `search ... \| head -4` exits cleanly | run by hand while writing the README; the `out()` helper returns `Ok` on `BrokenPipe` |
 
@@ -28,7 +29,9 @@ Every claim in the README comes from a command run in this environment. Raw outp
   and a `file://` link may be blocked by the browser.
 - **`serve` under concurrent requests.** It handles one connection at a time by design; nothing tested
   two clients at once.
-- **Windows and macOS.** CI builds and tests on Linux only. The README's Windows line is about the
+- **Windows.** The zip builds in CI and was never executed on Windows. macOS is not built at all
+  (the runners are cancelled in the queue for this account).
+- **Linux other than this box.** The artifact ran on one Linux 7.3.4 x86_64 machine. The README's Windows line is about the
   release matrix of the other projects in this series, not a claim about this one.
 - **A corpus much larger than 9 MiB.** The single-transaction build was not measured past that.
 - **An index written by an older version.** `open` drops the tables when the layout changed rather than
